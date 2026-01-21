@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lumen DCI Outage Process Quiz - EOC Team</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script type="text/babel">
+    const { useState } = React;
+
+    const questions = [
+      { id: 1, category: "Infrastructure", question: "How many primary DCI links exist between KDC and PDC?", options: ["2 links", "3 links", "4 links", "5 links"], correct: 1, explanation: "There are 3 primary DCI links: Lumen Southern Route, Lumen Northern Route, and AT&T (diverse path)." },
+      { id: 2, category: "Infrastructure", question: "Which carriers provide the DCI links between KDC and PDC?", options: ["Lumen and Verizon", "AT&T and Comcast", "Lumen and AT&T", "Verizon and AT&T"], correct: 2, explanation: "Lumen provides 2 links (Southern and Northern routes) and AT&T provides the third backup/diverse path link." },
+      { id: 3, category: "Failover", question: "What happens when all 3 primary DCI links go down?", options: ["Complete outage occurs immediately", "Traffic is pushed via Site-to-Site VPN tunnels", "Traffic routes through public internet", "Manual failover must be initiated"], correct: 1, explanation: "When all 3 links go down, traffic automatically fails over to Site-to-Site VPN tunnels, which have reduced bandwidth and increased latency." },
+      { id: 4, category: "Severity Classification", question: "What is the correct severity level when 2 DCI links are down?", options: ["Monitor only", "P3", "P2", "P1"], correct: 1, explanation: "P3 should be assigned when 2 links are down - there's limited redundancy but connectivity is maintained." },
+      { id: 5, category: "Severity Classification", question: "When should a P2 incident be declared for DCI issues?", options: ["When 1 link is down", "When 2 links are down", "When all 3 links are down (VPN active)", "When VPN tunnels are down"], correct: 2, explanation: "P2 is declared when all 3 primary DCI links are down but Site-to-Site VPN failover is active and handling traffic." },
+      { id: 6, category: "Severity Classification", question: "What conditions must be met for a P1 DCI incident?", options: ["Any 2 links down", "All 3 links down", "All 3 links down AND Site-to-Site VPN tunnels down", "Lumen links down with AT&T active"], correct: 2, explanation: "P1 is only declared when all 3 DCI links AND the Site-to-Site VPN tunnels are all down simultaneously, causing complete loss of KDC-PDC connectivity." },
+      { id: 7, category: "Communication", question: "What action should be taken when only 1 DCI link is down?", options: ["Send P3 communication", "Monitor only - no external comm required", "Send P2 communication", "Initiate carrier escalation immediately"], correct: 1, explanation: "When 1 link is down, you should monitor only with an internal Slack update. No formal communication is required as full redundancy remains." },
+      { id: 8, category: "Escalation", question: "What is the Lumen 1st Level support phone number for DCI issues?", options: ["(720) 888-6823", "(877) 453-8353 Opt 1", "(720) 888-7109", "(720) 888-6988"], correct: 1, explanation: "(877) 453-8353 Option 1 is the 1st Level National Services Technician line for Lumen support." },
+      { id: 9, category: "Escalation", question: "For a P2 DCI incident, which Lumen escalation level should be contacted?", options: ["1st Level - Technician", "2nd Level - Managers On Duty (MOD)", "4th Level - Directors", "5th Level - Vice President"], correct: 1, explanation: "For P2 incidents, escalate to 2nd Level MOD at (720) 888-6823 or (720) 888-6888 for National Data/IP/Infrastructure/SD-WAN services." },
+      { id: 10, category: "Escalation", question: "Who is the Lumen 5th Level (VP) contact for critical escalations?", options: ["Keith Fitzgerald", "Joni Couch", "Jennifer LaBounty", "Mari Carr"], correct: 2, explanation: "Jennifer LaBounty is the VP contact at (720) 888-6988 for 5th Level escalations." },
+      { id: 11, category: "Infrastructure", question: "What is the purpose of the AT&T link in the DCI architecture?", options: ["Primary DCI connection", "Load balancing only", "Tertiary/Backup DCI via diverse path", "Monitoring connection"], correct: 2, explanation: "The AT&T link serves as the tertiary/backup DCI connection via a diverse path, providing carrier diversity alongside the two Lumen links." },
+      { id: 12, category: "Communication", question: "What is the subject line format for a P1 DCI communication?", options: ["[P1] DCI Connectivity - Reduced Redundancy", "[P1] DCI Connectivity - VPN Failover Active", "[P1] CRITICAL - Complete DCI Outage Between KDC and PDC", "[P1] Network Alert - DCI Issue Detected"], correct: 2, explanation: "P1 communications use '[P1] CRITICAL - Complete DCI Outage Between KDC and PDC' to clearly convey the severity and impact." },
+      { id: 13, category: "Failover", question: "What are the expected impacts when traffic is on VPN failover?", options: ["No impact - identical to primary links", "Reduced bandwidth and increased latency", "Only email services affected", "Outbound traffic only impacted"], correct: 1, explanation: "VPN failover provides reduced bandwidth and increased latency compared to the primary DCI links." },
+      { id: 14, category: "Post-Incident", question: "Within how many business days must a PIR be completed for P1 DCI incidents?", options: ["1 business day", "3 business days", "5 business days", "7 business days"], correct: 1, explanation: "P1 incidents require PIR completion within 3 business days, along with an executive summary and mandatory carrier RCA." },
+      { id: 15, category: "Post-Incident", question: "What is required for P1 incidents but not for P2 incidents?", options: ["Carrier escalation", "Executive summary", "Incident ticket", "Slack notification"], correct: 1, explanation: "P1 incidents require an executive summary in addition to the PIR, which is not required for P2 incidents." },
+      { id: 16, category: "Escalation", question: "What is the Lumen 3rd Level contact phone for National Data/IP/Infrastructure issues?", options: ["(877) 453-8353", "(720) 888-6823", "(720) 888-7109", "(720) 888-6988"], correct: 2, explanation: "(720) 888-7109 or (720) 888-7056 reaches 3rd Level Sr. Managers including Keith Fitzgerald, Nathan Miller, David Squires, and Alex Gao." },
+      { id: 17, category: "Historical", question: "What was the root cause of the December 21, 2025 DCI incident (ITS-584199)?", options: ["Fiber cut", "Card failure in Salt Lake City", "Software upgrade failure", "Power outage"], correct: 1, explanation: "The December 21, 2025 incident was caused by a card failure in Salt Lake City affecting a single Lumen link." },
+      { id: 18, category: "Monitoring", question: "What is the recommended check frequency for DCI circuit monitors in LogicMonitor?", options: ["30 seconds", "1 minute", "5 minutes", "15 minutes"], correct: 1, explanation: "DCI circuit monitors should check every 1 minute to ensure rapid detection of link failures." },
+      { id: 19, category: "Communication", question: "How often should updates be provided during a P1 DCI outage?", options: ["Every 15 minutes", "Every 30 minutes or upon status change", "Every hour", "Only upon resolution"], correct: 1, explanation: "P1 incidents require updates every 30 minutes or upon status change to keep stakeholders informed." },
+      { id: 20, category: "Escalation", question: "What portal should be used for Lumen ticket management?", options: ["ServiceNow", "Lumen Connect (connect.lumen.com)", "Remedy", "Jira Service Management"], correct: 1, explanation: "Lumen Connect at https://connect.lumen.com is the portal for Lumen ticket management." }
+    ];
+
+    function LumenDCIQuiz() {
+      const [currentQuestion, setCurrentQuestion] = useState(0);
+      const [selectedAnswer, setSelectedAnswer] = useState(null);
+      const [showResult, setShowResult] = useState(false);
+      const [score, setScore] = useState(0);
+      const [answers, setAnswers] = useState([]);
+      const [quizComplete, setQuizComplete] = useState(false);
+      const [showReview, setShowReview] = useState(false);
+      const [userName, setUserName] = useState('');
+      const [quizStarted, setQuizStarted] = useState(false);
+
+      const handleAnswerSelect = (index) => {
+        if (showResult) return;
+        setSelectedAnswer(index);
+      };
+
+      const handleSubmit = () => {
+        if (selectedAnswer === null) return;
+        const isCorrect = selectedAnswer === questions[currentQuestion].correct;
+        if (isCorrect) setScore(score + 1);
+        setAnswers([...answers, { question: currentQuestion, selected: selectedAnswer, correct: questions[currentQuestion].correct, isCorrect }]);
+        setShowResult(true);
+      };
+
+      const handleNext = () => {
+        if (currentQuestion < questions.length - 1) {
+          setCurrentQuestion(currentQuestion + 1);
+          setSelectedAnswer(null);
+          setShowResult(false);
+        } else {
+          setQuizComplete(true);
+        }
+      };
+
+      const restartQuiz = () => {
+        setCurrentQuestion(0);
+        setSelectedAnswer(null);
+        setShowResult(false);
+        setScore(0);
+        setAnswers([]);
+        setQuizComplete(false);
+        setShowReview(false);
+      };
+
+      const getScoreColor = () => {
+        const pct = (score / questions.length) * 100;
+        if (pct >= 80) return 'text-green-600';
+        if (pct >= 60) return 'text-yellow-600';
+        return 'text-red-600';
+      };
+
+      const getCategoryColor = (cat) => {
+        const colors = {
+          'Infrastructure': 'bg-blue-100 text-blue-800',
+          'Failover': 'bg-purple-100 text-purple-800',
+          'Severity Classification': 'bg-orange-100 text-orange-800',
+          'Communication': 'bg-green-100 text-green-800',
+          'Escalation': 'bg-red-100 text-red-800',
+          'Post-Incident': 'bg-gray-100 text-gray-800',
+          'Historical': 'bg-indigo-100 text-indigo-800',
+          'Monitoring': 'bg-teal-100 text-teal-800'
+        };
+        return colors[cat] || 'bg-gray-100 text-gray-800';
+      };
+
+      if (!quizStarted) {
+        return (
+          <div className="min-h-screen bg-gradient-to-br from-blue-900 to-blue-700 p-4 flex items-center justify-center">
+            <div className="max-w-md w-full bg-white rounded-2xl shadow-2xl p-8 text-center">
+              <div className="mb-6">
+                <div className="w-20 h-20 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                  <span className="text-4xl">📡</span>
+                </div>
+                <h1 className="text-2xl font-bold text-gray-800">Lumen DCI Outage Process</h1>
+                <p className="text-gray-500 mt-2">EOC Team Knowledge Assessment</p>
+              </div>
+              <div className="bg-gray-50 rounded-lg p-4 mb-6 text-left">
+                <p className="text-sm text-gray-600"><strong>20 Questions</strong> covering:</p>
+                <ul className="text-sm text-gray-500 mt-2 space-y-1">
+                  <li>• DCI Infrastructure & Architecture</li>
+                  <li>• Severity Classification (P1/P2/P3)</li>
+                  <li>• Lumen Escalation Contacts</li>
+                  <li>• Communication Protocols</li>
+                </ul>
+              </div>
+              <div className="mb-6">
+                <label className="block text-sm font-medium text-gray-700 mb-2 text-left">Your Name</label>
+                <input
+                  type="text"
+                  value={userName}
+                  onChange={(e) => setUserName(e.target.value)}
+                  placeholder="Enter your name"
+                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                />
+              </div>
+              <button
+                onClick={() => setQuizStarted(true)}
+                disabled={!userName.trim()}
+                className={`w-full py-3 rounded-lg font-medium transition-all ${userName.trim() ? 'bg-blue-600 text-white hover:bg-blue-700' : 'bg-gray-200 text-gray-500 cursor-not-allowed'}`}
+              >
+                Start Quiz
+              </button>
+              <p className="text-xs text-gray-400 mt-4">Pitney Bowes EOC Team • January 2026</p>
+            </div>
+          </div>
+        );
+      }
+
+      if (showReview) {
+        return (
+          <div className="min-h-screen bg-gray-50 p-4">
+            <div className="max-w-3xl mx-auto">
+              <div className="bg-white rounded-lg shadow-lg p-6 mb-4">
+                <h2 className="text-2xl font-bold text-gray-800 mb-4">Quiz Review - {userName}</h2>
+                <div className="space-y-4">
+                  {questions.map((q, idx) => {
+                    const answer = answers[idx];
+                    return (
+                      <div key={idx} className={`p-4 rounded-lg border-2 ${answer?.isCorrect ? 'border-green-200 bg-green-50' : 'border-red-200 bg-red-50'}`}>
+                        <div className="flex items-center gap-2 mb-2">
+                          <span className={`px-2 py-1 rounded text-xs font-medium ${getCategoryColor(q.category)}`}>{q.category}</span>
+                          <span className={`text-sm font-medium ${answer?.isCorrect ? 'text-green-600' : 'text-red-600'}`}>{answer?.isCorrect ? '✓' : '✗'}</span>
+                        </div>
+                        <p className="font-medium text-gray-800 mb-2">Q{idx + 1}: {q.question}</p>
+                        <div className="text-sm">
+                          {answer && !answer.isCorrect && <p className="text-red-600">Your answer: {q.options[answer.selected]}</p>}
+                          <p className="text-green-700">Correct: {q.options[q.correct]}</p>
+                          <p className="text-gray-600 italic mt-1">{q.explanation}</p>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+                <button onClick={() => setShowReview(false)} className="mt-6 w-full bg-gray-600 text-white py-3 rounded-lg font-medium hover:bg-gray-700">Back to Results</button>
+              </div>
+            </div>
+          </div>
+        );
+      }
+
+      if (quizComplete) {
+        const pct = Math.round((score / questions.length) * 100);
+        const passed = pct >= 80;
+        return (
+          <div className="min-h-screen bg-gray-50 p-4 flex items-center justify-center">
+            <div className="max-w-md w-full bg-white rounded-lg shadow-lg p-8 text-center">
+              <div className="mb-2 text-gray-600 font-medium">{userName}</div>
+              <div className="mb-6">
+                <div className={`text-6xl font-bold ${getScoreColor()}`}>{pct}%</div>
+                <div className="text-2xl font-semibold text-gray-800 mt-2">{score} / {questions.length}</div>
+              </div>
+              <div className="mb-6">
+                {passed ? (
+                  <div className="text-green-600">
+                    <span className="text-4xl">🎉</span>
+                    <p className="font-medium mt-2">Excellent! You've mastered the Lumen DCI process!</p>
+                  </div>
+                ) : pct >= 60 ? (
+                  <div className="text-yellow-600">
+                    <span className="text-4xl">📚</span>
+                    <p className="font-medium mt-2">Good effort! Review the SOP for missed areas.</p>
+                  </div>
+                ) : (
+                  <div className="text-red-600">
+                    <span className="text-4xl">📖</span>
+                    <p className="font-medium mt-2">Please review the DCI SOP and retake the quiz.</p>
+                  </div>
+                )}
+              </div>
+              <div className={`mb-6 p-4 rounded-lg ${passed ? 'bg-green-100 border border-green-300' : 'bg-yellow-100 border border-yellow-300'}`}>
+                <p className={`font-medium ${passed ? 'text-green-800' : 'text-yellow-800'}`}>
+                  {passed ? '✓ PASSED' : '⚠ NOT PASSED'} - 80% required
+                </p>
+              </div>
+              <div className="space-y-3">
+                <button onClick={() => setShowReview(true)} className="w-full bg-blue-600 text-white py-3 rounded-lg font-medium hover:bg-blue-700">Review Answers</button>
+                <button onClick={restartQuiz} className="w-full bg-gray-200 text-gray-800 py-3 rounded-lg font-medium hover:bg-gray-300">Retake Quiz</button>
+              </div>
+              <p className="text-xs text-gray-400 mt-6">Screenshot this result and share with your manager</p>
+            </div>
+          </div>
+        );
+      }
+
+      const q = questions[currentQuestion];
+
+      return (
+        <div className="min-h-screen bg-gray-50 p-4">
+          <div className="max-w-2xl mx-auto">
+            <div className="bg-white rounded-lg shadow-lg overflow-hidden">
+              <div className="bg-gradient-to-r from-blue-600 to-blue-800 p-4 text-white">
+                <div className="flex justify-between items-center">
+                  <h1 className="text-lg font-bold">Lumen DCI Quiz</h1>
+                  <span className="text-blue-100 text-sm">{userName}</span>
+                </div>
+                <div className="flex justify-between items-center mt-2">
+                  <span className="text-blue-100">Question {currentQuestion + 1} of {questions.length}</span>
+                  <span className="text-blue-100">Score: {score}</span>
+                </div>
+                <div className="w-full bg-blue-900 rounded-full h-2 mt-3">
+                  <div className="bg-white h-2 rounded-full transition-all duration-300" style={{ width: `${((currentQuestion + (showResult ? 1 : 0)) / questions.length) * 100}%` }} />
+                </div>
+              </div>
+              <div className="p-6">
+                <div className="mb-4">
+                  <span className={`px-3 py-1 rounded-full text-xs font-medium ${getCategoryColor(q.category)}`}>{q.category}</span>
+                </div>
+                <h2 className="text-lg font-semibold text-gray-800 mb-6">{q.question}</h2>
+                <div className="space-y-3">
+                  {q.options.map((option, idx) => {
+                    let btnClass = "w-full text-left p-4 rounded-lg border-2 transition-all ";
+                    if (showResult) {
+                      if (idx === q.correct) btnClass += "border-green-500 bg-green-50 text-green-800";
+                      else if (idx === selectedAnswer && idx !== q.correct) btnClass += "border-red-500 bg-red-50 text-red-800";
+                      else btnClass += "border-gray-200 bg-gray-50 text-gray-500";
+                    } else {
+                      if (idx === selectedAnswer) btnClass += "border-blue-500 bg-blue-50 text-blue-800";
+                      else btnClass += "border-gray-200 hover:border-blue-300 hover:bg-blue-50";
+                    }
+                    return (
+                      <button key={idx} onClick={() => handleAnswerSelect(idx)} className={btnClass} disabled={showResult}>
+                        <span className="font-medium mr-2">{String.fromCharCode(65 + idx)}.</span>{option}
+                      </button>
+                    );
+                  })}
+                </div>
+                {showResult && (
+                  <div className={`mt-6 p-4 rounded-lg ${selectedAnswer === q.correct ? 'bg-green-100 border border-green-300' : 'bg-red-100 border border-red-300'}`}>
+                    <p className={`font-medium ${selectedAnswer === q.correct ? 'text-green-800' : 'text-red-800'}`}>{selectedAnswer === q.correct ? '✓ Correct!' : '✗ Incorrect'}</p>
+                    <p className="text-gray-700 mt-2 text-sm">{q.explanation}</p>
+                  </div>
+                )}
+                <div className="mt-6">
+                  {!showResult ? (
+                    <button onClick={handleSubmit} disabled={selectedAnswer === null} className={`w-full py-3 rounded-lg font-medium ${selectedAnswer === null ? 'bg-gray-200 text-gray-500 cursor-not-allowed' : 'bg-blue-600 text-white hover:bg-blue-700'}`}>Submit Answer</button>
+                  ) : (
+                    <button onClick={handleNext} className="w-full bg-blue-600 text-white py-3 rounded-lg font-medium hover:bg-blue-700">{currentQuestion < questions.length - 1 ? 'Next Question →' : 'View Results'}</button>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    ReactDOM.render(<LumenDCIQuiz />, document.getElementById('root'));
+  </script>
+</body>
+</html>
